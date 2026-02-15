@@ -1,0 +1,7 @@
+MotorInsight/
+│
+├── data/               # Onde ficará seu banco SQLite (.db)
+├── scrapers/           # Onde estarão os robôs para cada site
+├── app/                # Onde ficará o código do Dashboard (Streamlit)
+├── database_setup.py   # Script para criar o banco de dados
+└── requirements.txt    # Lista de bibliotecas (Pandas, BeautifulSoup, etc.)

@@ -1,0 +1,3 @@
+sqlite3 data/motorinsight.db "SELECT id, titulo, preco, cor, data_coleta FROM veiculos ORDER BY id DESC LIMIT 3;
+
+sqlite3 -column -header data/motorinsight_v2.db "SELECT titulo, preco, cambio, combustivel FROM veiculos LIMIT 5;"

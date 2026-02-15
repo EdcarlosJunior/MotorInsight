@@ -1,0 +1,16 @@
+# Ambientes Virtuais
+.venv/
+venv/
+env/
+
+# Banco de Dados (Protege os dados coletados)
+data/*.db
+
+# Arquivos temporários do Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Logs e arquivos do sistema
+*.log
+.DS_Store

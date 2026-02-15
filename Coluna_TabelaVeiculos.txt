@@ -1,0 +1,2 @@
+categoria, ripo de veículo, potência do motor, combustível, câmbio, portas, possui kit GNV, tipo de direção
+
