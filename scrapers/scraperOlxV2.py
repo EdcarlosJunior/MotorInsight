@@ -24,30 +24,26 @@ def extrair_detalhes_tecnicos(driver):
     resultado = {
         'Câmbio': 'N/A', 'Combustível': 'N/A', 'Portas': 'N/A', 
         'Potência do motor': 'N/A', 'Quilometragem': '0', 'Cor': 'N/A',
-        'Direção': 'N/A', 'Ano': 'N/A'
+        'Direção': 'N/A', 'Ano': 'N/A', 'Tipo de veículo': 'N/A', 'Marca': 'N/A', 'Modelo': 'N/A'
     }
     
-    # Lista de rótulos que aparecem no seu HTML
-    mapeamento = ['Câmbio', 'Combustível', 'Portas', 'Potência do motor', 
-                  'Quilometragem', 'Cor', 'Direção', 'Ano']
+    # Adicione 'Tipo de veículo' e 'Direção' nesta lista de busca:
+    mapeamento = [
+        'Câmbio', 'Combustível', 'Portas', 'Potência do motor', 
+        'Quilometragem', 'Cor', 'Ano', 'Direção', 'Tipo de veículo', 'Marca', 'Modelo'
+    ]
 
     for rotulo in mapeamento:
         try:
-            # 1. Localiza o span que contém o nome do campo (ex: "Potência do motor")
-            # 2. Sobe para o elemento pai (a div que engloba o rótulo e o valor)
-            elemento_pai = driver.find_element(By.XPATH, f"//span[contains(text(), '{rotulo}')]/parent::div")
-            
-            # 3. Pega todo o texto visível dentro dessa div
-            texto_total = elemento_pai.text # Ex: "Potência do motor\n1.0"
-            
-            # 4. Remove o rótulo e limpa espaços e quebras de linha
+            # Esta é a lógica de "Pai" que discutimos para limpar o lixo invisível
+            xpath = f"//span[contains(text(), '{rotulo}')]/parent::div"
+            elemento_pai = driver.find_element(By.XPATH, xpath)
+            texto_total = elemento_pai.text
             valor_limpo = texto_total.replace(rotulo, "").strip().split('\n')[0]
-            
             if valor_limpo:
                 resultado[rotulo] = valor_limpo
         except:
             continue
-                
     return resultado
 
 def extrair_direcao(driver):
@@ -71,6 +67,47 @@ def extrair_direcao(driver):
             
     return "N/A" # Se nenhum dos dois funcionar
 
+def limpar_modelo(modelo_bruto, marca, titulo, detalhes):
+    """
+    Extrai o modelo real a partir do título e limpa a versão removendo 
+    dados que já existem em outras colunas.
+    """
+    # 1. Normalização
+    titulo_upper = titulo.upper()
+    marca_upper = marca.upper()
+    
+    # 2. Identificar o Modelo: Buscamos a primeira palavra após a marca no título
+    modelo_identificado = "N/A"
+    # Procura a Marca + Espaço + Próxima Palavra
+    match = re.search(rf"{re.escape(marca_upper)}\s+([\w-]+)", titulo_upper)
+    if match:
+        modelo_identificado = match.group(1)
+    else:
+        # Fallback caso não ache no título: pega a primeira palavra do campo modelo
+        modelo_identificado = modelo_bruto.upper().replace(marca_upper, "").strip().split()[0] if modelo_bruto else "N/A"
+
+    # 3. Criar a Versão por Subtração
+    # Começamos com o texto do campo 'Modelo' da OLX que costuma ser mais completo que o título
+    texto_versao = modelo_bruto.upper().replace(marca_upper, "").replace(modelo_identificado, "").strip()
+    
+    # Lista de termos que JÁ TEMOS em outros campos para remover da versão
+    filtros = [
+        detalhes.get('Ano', ''),
+        detalhes.get('Combustível', ''),
+        detalhes.get('Câmbio', ''),
+        detalhes.get('Potência do motor', ''),
+        'FLEX', 'GASOLINA', 'DIESEL', 'AUT.', 'AUTOMÁTICO', 'MANUAL', 
+        '16V', '8V', '1.0', '1.4', '1.5', '1.6', '2.0', '4P', '2P', 'SEDAN', 'HATCH'
+    ]
+
+    for f in filtros:
+        if f and f != 'N/A':
+            # O regex \b garante que remova a palavra exata (evita erro em nomes compostos)
+            texto_versao = re.sub(rf'\b{re.escape(str(f).upper())}\b', '', texto_versao).strip()
+
+    # 4. Retorno final: Modelo limpo e Versão sem redundâncias
+    return modelo_identificado.upper(), texto_versao.title()
+
 def iniciar_extracao_v2():
     print("🚀 MotorInsight V2 - Extração de Precisão (Âncora de Rótulos)")
 
@@ -93,11 +130,24 @@ def iniciar_extracao_v2():
         # Criação da tabela com todas as colunas
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS veiculos (
-                titulo TEXT, preco REAL, ano TEXT, km TEXT, cor TEXT, 
-                cambio TEXT, combustivel TEXT, portas TEXT, 
-                potencia TEXT, url TEXT PRIMARY KEY, data_coleta TEXT
-            )
-        ''')
+            titulo TEXT, 
+            preco REAL, 
+            marca TEXT,
+            modelo TEXT,
+            versao TEXT,
+            ano TEXT, 
+            km TEXT, 
+            cor TEXT, 
+            cambio TEXT, 
+            combustivel TEXT, 
+            portas TEXT, 
+            potencia TEXT, 
+            direcao TEXT,
+            tipo_veiculo TEXT,
+            url TEXT PRIMARY KEY, 
+            data_coleta TEXT
+        )
+    ''')
 
         for url in amostra:
             print(f"📡 Processando: {url}")
@@ -107,16 +157,24 @@ def iniciar_extracao_v2():
             
             titulo = driver.title.split('|')[0].strip()
             detalhes = extrair_detalhes_tecnicos(driver)
+
+            marca_extraida = detalhes.get('Marca', 'N/A')
+            modelo_extraido = detalhes.get('Modelo', 'N/A')
+            
+            modelo_limpo, versao_limpa = limpar_modelo(modelo_extraido, marca_extraida, titulo, detalhes)
             
             try:
                 p_text = driver.find_element(By.XPATH, "//span[contains(text(), 'R$')]").text
                 preco = float(re.search(r'R\$\s?([\d.]+)', p_text).group(1).replace('.', ''))
             except: preco = 0.0
-
+            
             # --- BLOCO DE GRAVAÇÃO REFATORADO ---
             dados_veiculo = {
                 'titulo': titulo,
                 'preco': preco,
+                'marca': marca_extraida,
+                'modelo': modelo_limpo,        
+                'versao': versao_limpa,
                 'ano': detalhes['Ano'],
                 'km': detalhes['Quilometragem'],
                 'cor': detalhes['Cor'],
@@ -124,6 +182,8 @@ def iniciar_extracao_v2():
                 'combustivel': detalhes['Combustível'],
                 'portas': detalhes['Portas'],
                 'potencia': detalhes['Potência do motor'],
+                'direcao': detalhes['Direção'],           
+                'tipo_veiculo': detalhes['Tipo de veículo'],
                 'url': url,
                 'data_coleta': time.strftime("%Y-%m-%d %H:%M:%S")
             }

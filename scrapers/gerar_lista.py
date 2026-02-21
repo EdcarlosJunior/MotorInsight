@@ -9,7 +9,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT_PATH = os.path.join(BASE_DIR, 'lista_anuncios_identificados.txt')
 
 # CONFIGURAÇÃO DA AMOSTRAGEM
-LIMITE_DE_ANUNCIOS = 20  # O número máximo de links que você quer salvar
+LIMITE_DE_ANUNCIOS = 10  # O número máximo de links que você quer salvar
 
 def gerar_lista_ampla_aleatoria():
     print(f"🎲 Iniciando gerador de amostra aleatória (Limite: {LIMITE_DE_ANUNCIOS})")
