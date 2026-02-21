@@ -48,7 +48,7 @@ Subtrai termos redundantes (Ano, Motor, Câmbio) para isolar a Versão exata do 
 /scrapers: Scripts de automação (V1 e V2).
 
 
-/data: Banco de dados motorinsight_v2.db.
+/data: Banco de dados
 
 
 lista_anuncios_identificados.txt: Base de links gerada pela V1.
