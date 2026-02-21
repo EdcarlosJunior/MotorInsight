@@ -5,136 +5,140 @@ import re
 import random
 import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
 
 # --- CONFIGURAÇÃO DE PASTAS E CAMINHOS ---
 PASTA_DO_SCRIPT = os.path.dirname(os.path.abspath(__file__))
 RAIZ_DO_PROJETO = os.path.dirname(PASTA_DO_SCRIPT)
-
-# Define onde o banco e a lista de links estão
 CAMINHO_BANCO = os.path.join(RAIZ_DO_PROJETO, 'data', 'motorinsight_v2.db')
 CAMINHO_LISTA_LINKS = os.path.join(PASTA_DO_SCRIPT, 'lista_anuncios_identificados.txt')
 
 def limpar_obstaculos_da_tela(driver):
-    """Remove banners de financiamento e aceita termos de privacidade"""
+    """Remove banners e aceita termos de privacidade"""
     try:
-        # 1. Aceitar Cookies/Privacidade
         cookies = driver.find_elements(By.XPATH, "//button[contains(text(), 'Aceitar') or contains(text(), 'Concordo')]")
-        if cookies:
-            cookies[0].click()
-            time.sleep(1)
-
-        # 2. Fechar Banners de Financiamento (procurando pelo 'X' de fechar)
-        botoes_fechar = driver.find_elements(By.XPATH, "//button[contains(@class, 'close') or @aria-label='Fechar']")
-        for botao in botoes_fechar:
-            if botao.is_displayed():
-                botao.click()
-                time.sleep(1)
-
-        # 3. Limpeza via JavaScript: remove camadas escuras e restaura a rolagem
-        driver.execute_script("""
-            var sobreposicoes = document.querySelectorAll('[class*="modal"], [class*="Overlay"], [class*="portal"], [class*="Dialog"]');
-            sobreposicoes.forEach(function(elemento) { elemento.remove(); });
-            document.body.style.overflow = 'auto'; 
-        """)
-    except:
-        pass
+        if cookies: cookies[0].click()
+        driver.execute_script("document.body.style.overflow = 'auto';")
+    except: pass
 
 def extrair_detalhes_tecnicos(driver):
-    """Mapeia os dados de Câmbio, Motor, Cor, etc. na página"""
     resultado = {
         'Câmbio': 'N/A', 'Combustível': 'N/A', 'Portas': 'N/A', 
-        'Potência do motor': 'N/A', 'Quilometragem': '0', 'Cor': 'N/A'
+        'Potência do motor': 'N/A', 'Quilometragem': '0', 'Cor': 'N/A',
+        'Direção': 'N/A', 'Ano': 'N/A'
     }
-    try:
-        # Busca elementos que costumam conter as etiquetas técnicas
-        elementos = driver.find_elements(By.XPATH, "//span | //div | //dt | //dd")
-        lista_de_textos = [el.text for el in elementos if el.text]
-        
-        for i, texto in enumerate(lista_de_textos):
-            chave = texto.replace(":", "").strip()
-            if chave in resultado and i + 1 < len(lista_de_textos):
-                resultado[chave] = lista_de_textos[i+1].strip()
-    except:
-        pass
+    
+    # Lista de rótulos que aparecem no seu HTML
+    mapeamento = ['Câmbio', 'Combustível', 'Portas', 'Potência do motor', 
+                  'Quilometragem', 'Cor', 'Direção', 'Ano']
+
+    for rotulo in mapeamento:
+        try:
+            # 1. Localiza o span que contém o nome do campo (ex: "Potência do motor")
+            # 2. Sobe para o elemento pai (a div que engloba o rótulo e o valor)
+            elemento_pai = driver.find_element(By.XPATH, f"//span[contains(text(), '{rotulo}')]/parent::div")
+            
+            # 3. Pega todo o texto visível dentro dessa div
+            texto_total = elemento_pai.text # Ex: "Potência do motor\n1.0"
+            
+            # 4. Remove o rótulo e limpa espaços e quebras de linha
+            valor_limpo = texto_total.replace(rotulo, "").strip().split('\n')[0]
+            
+            if valor_limpo:
+                resultado[rotulo] = valor_limpo
+        except:
+            continue
+                
     return resultado
 
+def extrair_direcao(driver):
+    # Lista de possíveis rótulos para o mesmo dado
+    labels_direcao = ["Direção", "Tipo de direção"]
+    
+    for rotulo in labels_direcao:
+        try:
+            # Busca flexível pelo texto do rótulo
+            xpath = f"//span[contains(text(), '{rotulo}')]/parent::div"
+            elemento = driver.find_element(By.XPATH, xpath)
+            
+            texto_bruto = elemento.text
+            # Limpeza: remove o rótulo e pega apenas o valor (ex: Hidráulica)
+            valor = texto_bruto.replace(rotulo, "").strip().split('\n')[0]
+            
+            if valor and valor.lower() != 'n/a':
+                return valor # Retorna o primeiro que encontrar com sucesso
+        except:
+            continue
+            
+    return "N/A" # Se nenhum dos dois funcionar
+
 def iniciar_extracao_v2():
-    print("🚀 MotorInsight V2 - Iniciando Processamento...")
+    print("🚀 MotorInsight V2 - Extração de Precisão (Âncora de Rótulos)")
 
-    # Garante que a pasta 'data' existe para o banco não dar erro
-    pasta_data = os.path.dirname(CAMINHO_BANCO)
-    if not os.path.exists(pasta_data):
-        os.makedirs(pasta_data)
+    if not os.path.exists(os.path.dirname(CAMINHO_BANCO)):
+        os.makedirs(os.path.dirname(CAMINHO_BANCO))
 
-    if not os.path.exists(CAMINHO_LISTA_LINKS):
-        print(f"❌ Erro: Arquivo de links não encontrado em {CAMINHO_LISTA_LINKS}")
-        return
-
-    # 1. Carregar links do arquivo
     with open(CAMINHO_LISTA_LINKS, 'r') as f:
-        todos_os_links = [linha.strip() for linha in f.readlines() if linha.strip()]
+        links_totais = [l.strip() for l in f.readlines() if l.strip()]
     
-    # 2. Selecionar Amostra Aleatória para o estudo
-    quantidade_teste = min(len(todos_os_links), 5)
-    amostra_aleatoria = random.sample(todos_os_links, quantidade_teste)
-    print(f"🎲 Processando {quantidade_teste} anúncios aleatórios.")
+    amostra = random.sample(links_totais, min(len(links_totais), 1))
 
-    # 3. Configurar Navegador (Bloqueio de Notificações e Pop-ups)
     opcoes = uc.ChromeOptions()
-    preferencias = {
-        "profile.managed_default_content_settings.images": 2, # Sem imagens para ser mais rápido
-        "profile.default_content_setting_values.notifications": 2, # Bloqueia notificações
-        "profile.default_content_setting_values.geolocation": 2    # Bloqueia pedido de localização
-    }
-    opcoes.add_experimental_option("prefs", preferencias)
-    opcoes.add_argument("--disable-notifications")
-    
+    opcoes.add_experimental_option("prefs", {"profile.default_content_setting_values.notifications": 2})
     driver = uc.Chrome(options=opcoes, version_main=144)
     
     try:
         conexao = sqlite3.connect(CAMINHO_BANCO)
         cursor = conexao.cursor()
-        print(f"🗄️ Conectado ao banco: {CAMINHO_BANCO}")
+        
+        # Criação da tabela com todas as colunas
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS veiculos (
+                titulo TEXT, preco REAL, ano TEXT, km TEXT, cor TEXT, 
+                cambio TEXT, combustivel TEXT, portas TEXT, 
+                potencia TEXT, url TEXT PRIMARY KEY, data_coleta TEXT
+            )
+        ''')
 
-        for contador, url in enumerate(amostra_aleatoria):
-            print(f"\n📡 [{contador+1}/{quantidade_teste}] Acessando: {url}")
-            
+        for url in amostra:
+            print(f"📡 Processando: {url}")
             driver.get(url)
-            time.sleep(random.uniform(7, 10)) # Espera carregar os detalhes técnicos
-            
-            # Limpa banners que impedem a visão do robô
+            time.sleep(random.uniform(7, 10))
             limpar_obstaculos_da_tela(driver)
             
-            # Coleta as informações
             titulo = driver.title.split('|')[0].strip()
             detalhes = extrair_detalhes_tecnicos(driver)
             
             try:
-                preco_texto = driver.find_element(By.XPATH, "//span[contains(text(), 'R$')]").text
-                preco = float(re.search(r'R\$\s?([\d.]+)', preco_texto).group(1).replace('.', ''))
-            except:
-                preco = 0.0
+                p_text = driver.find_element(By.XPATH, "//span[contains(text(), 'R$')]").text
+                preco = float(re.search(r'R\$\s?([\d.]+)', p_text).group(1).replace('.', ''))
+            except: preco = 0.0
 
-            # Grava no banco de dados
-            cursor.execute('''
-                INSERT OR REPLACE INTO veiculos 
-                (titulo, preco, km, cor, cambio, combustivel, url, data_coleta) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                titulo, preco, detalhes['Quilometragem'], detalhes['Cor'],
-                detalhes['Câmbio'], detalhes['Combustível'], url, time.strftime("%Y-%m-%d %H:%M:%S")
-            ))
-            
+            # --- BLOCO DE GRAVAÇÃO REFATORADO ---
+            dados_veiculo = {
+                'titulo': titulo,
+                'preco': preco,
+                'ano': detalhes['Ano'],
+                'km': detalhes['Quilometragem'],
+                'cor': detalhes['Cor'],
+                'cambio': detalhes['Câmbio'],
+                'combustivel': detalhes['Combustível'],
+                'portas': detalhes['Portas'],
+                'potencia': detalhes['Potência do motor'],
+                'url': url,
+                'data_coleta': time.strftime("%Y-%m-%d %H:%M:%S")
+            }
+
+            colunas = ', '.join(dados_veiculo.keys())
+            placeholders = ', '.join(['?' for _ in dados_veiculo])
+            sql = f"INSERT OR REPLACE INTO veiculos ({colunas}) VALUES ({placeholders})"
+
+            cursor.execute(sql, list(dados_veiculo.values()))
             conexao.commit()
-            print(f"✅ Salvo: {titulo[:30]}... | Câmbio: {detalhes['Câmbio']}")
+            print(f"✅ Salvo: {titulo[:20]} | Ano: {detalhes['Ano']} | Câmbio: {detalhes['Câmbio']}")
 
     except Exception as erro:
         print(f"❌ Erro crítico: {erro}")
-    
     finally:
-        print("\n🏁 Processo finalizado.")
         driver.quit()
         conexao.close()
 
