@@ -1,48 +1,70 @@
-MotorInsight - Mineração de Dados Automotivos
-Este projeto é um protótipo de estudo focado na coleta, estruturação e análise de dados do mercado automobilístico brasileiro. O projeto evoluiu de uma coleta simples de links para uma extração técnica detalhada com persistência em banco de dados.
+🚀 MotorInsight - Engenharia de Dados Automotivos (V2)
+Este projeto é um protótipo de estudo focado na coleta, estruturação e análise de dados do mercado automobilístico brasileiro. A versão atual (V2) evoluiu para uma extração técnica de precisão com inteligência para normalização de dados.
++3
 
-📌 Evolução do Projeto
-Versão 1.0: Identificação e Mapeamento
-A primeira fase do projeto teve como objetivo principal o "discovery" (descoberta).
+🛠️ Evolução Tecnológica
+Versão 1.0: Mapeamento de Links
 
-Foco: Coleta massiva de URLs de anúncios.
+Foco: Coleta massiva de URLs de anúncios para descoberta (discovery).
 
-Saída: Geração do arquivo lista_anuncios_identificados.txt.
 
-Lógica: O script navegava pelas páginas de resultados para identificar quais veículos estavam disponíveis, servindo como base de dados primária para a próxima fase.
+Saída: Geração de base primária de links.
 
-Versão 2.0: Extração Técnica e Inteligência (Atual)
-A segunda versão transformou o projeto em uma ferramenta de análise de dados estruturados.
+Versão 2.0: Extração de Precisão e Inteligência (Atual)
 
-Navegação Profunda: O robô acessa cada URL individualmente para extrair o conteúdo técnico interno.
+Navegação Profunda: Acesso individual a cada anúncio para extração de metadados técnicos.
 
-Dados Coletados: Além de título e preço, agora são extraídos: Câmbio, Tipo de Combustível, Quilometragem e Cor.
 
-Banco de Dados: Implementação de persistência com SQLite3, permitindo consultas complexas e histórico de preços.
+Persistência Estruturada: Implementação de banco de dados SQLite3 para histórico e consultas complexas.
++3
 
-Tratamento de Interface: Introdução de rotinas inteligentes para:
 
-Fechar banners de financiamento automaticamente.
+Resiliência de Interface: Rotinas automáticas para fechar banners, aceitar cookies e contornar bloqueios.
 
-Aceitar políticas de cookies/privacidade.
+🧠 Inteligência de Dados: O Desafio da Normalização
+O maior avanço da V2 foi o tratamento da inconsistência de dados inseridos manualmente por usuários. Implementamos uma lógica de Triangulação e Subtração para limpar o campo "Modelo".
 
-Bloquear notificações nativas do navegador.
+Problemas Resolvidos:
 
-Amostragem Aleatória: Implementação de lógica estatística para processar amostras randômicas da lista total, garantindo diversidade nos dados.
+Ruído de Preenchimento: Usuários costumam repetir a marca ou inserir termos genéricos (ex: "Completo", "Flex") no campo de modelo.
++4
 
-🛠️ Tecnologias
-Linguagem: Python 3.12+
 
-Automação: Selenium & Undetected-Chromedriver (para simulação de comportamento humano).
+Redundância Técnica: O campo modelo frequentemente continha o ano, potência e câmbio, dados que já possuíam colunas próprias no banco.
 
-Dados: SQLite3 & Expressões Regulares (Regex).
+Solução Implementada:
+Desenvolvemos uma função de Subtração Dinâmica que:
 
-📂 Estrutura de Pastas
+Identifica o modelo real através do Título do Anúncio (fonte mais confiável).
+
+Cruza as informações com o dicionário de detalhes técnicos.
++1
+
+Subtrai termos redundantes (Ano, Motor, Câmbio) para isolar a Versão exata do veículo.
++1
+
+📂 Estrutura do Projeto
+
 /scrapers: Scripts de automação (V1 e V2).
 
-/data: Armazenamento do banco de dados motorinsight_v2.db.
 
-lista_anuncios_identificados.txt: Base de dados de links gerada pela V1.
+/data: Banco de dados motorinsight_v2.db.
+
+
+lista_anuncios_identificados.txt: Base de links gerada pela V1.
+
+🛠️ Tecnologias Utilizadas
+
+Linguagem: Python 3.12+.
++2
+
+
+Automação: Selenium & Undetected-Chromedriver.
++2
+
+
+Dados: SQLite3 & Expressões Regulares (Regex).
++2
 
 ⚖️ Nota Ética e Jurídica
-Este protótipo foi construído respeitando as boas práticas de automação, utilizando intervalos de tempo (delays) que simulam a navegação humana e focando exclusivamente em dados de acesso público. O projeto visa o estudo técnico de engenharia de dados e análise de mercado.
+Este protótipo respeita boas práticas de automação, utilizando delays que simulam a navegação humana e foca exclusivamente em dados públicos para fins de estudo técnico.
