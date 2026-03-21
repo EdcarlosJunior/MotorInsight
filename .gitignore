@@ -5,6 +5,7 @@ env/
 
 # Banco de Dados (Protege os dados coletados)
 data/*.db
+*.sqlite3
 
 # Arquivos temporários do Python
 __pycache__/
