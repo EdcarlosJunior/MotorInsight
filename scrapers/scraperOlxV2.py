@@ -117,11 +117,11 @@ def iniciar_extracao_v2():
     with open(CAMINHO_LISTA_LINKS, 'r') as f:
         links_totais = [l.strip() for l in f.readlines() if l.strip()]
     
-    amostra = random.sample(links_totais, min(len(links_totais), 1))
+    amostra = random.sample(links_totais, min(len(links_totais), 5))
 
     opcoes = uc.ChromeOptions()
     opcoes.add_experimental_option("prefs", {"profile.default_content_setting_values.notifications": 2})
-    driver = uc.Chrome(options=opcoes, version_main=144)
+    driver = uc.Chrome(options=opcoes)
     
     try:
         conexao = sqlite3.connect(CAMINHO_BANCO)
@@ -149,52 +149,77 @@ def iniciar_extracao_v2():
         )
     ''')
 
+        # --- INÍCIO DO LOOP DE EXTRAÇÃO AJUSTADO ---
         for url in amostra:
-            print(f"📡 Processando: {url}")
-            driver.get(url)
-            time.sleep(random.uniform(7, 10))
-            limpar_obstaculos_da_tela(driver)
-            
-            titulo = driver.title.split('|')[0].strip()
-            detalhes = extrair_detalhes_tecnicos(driver)
+            try: # NOVO: try interno para isolar cada link
+                print(f"📡 Processando: {url}")
+                driver.get(url)
+                
+                # Espera o carregamento e limpa a tela
+                time.sleep(random.uniform(5, 8))
+                limpar_obstaculos_da_tela(driver)
 
-            marca_extraida = detalhes.get('Marca', 'N/A')
-            modelo_extraido = detalhes.get('Modelo', 'N/A')
-            
-            modelo_limpo, versao_limpa = limpar_modelo(modelo_extraido, marca_extraida, titulo, detalhes)
-            
-            try:
-                p_text = driver.find_element(By.XPATH, "//span[contains(text(), 'R$')]").text
-                preco = float(re.search(r'R\$\s?([\d.]+)', p_text).group(1).replace('.', ''))
-            except: preco = 0.0
-            
-            # --- BLOCO DE GRAVAÇÃO REFATORADO ---
-            dados_veiculo = {
-                'titulo': titulo,
-                'preco': preco,
-                'marca': marca_extraida,
-                'modelo': modelo_limpo,        
-                'versao': versao_limpa,
-                'ano': detalhes['Ano'],
-                'km': detalhes['Quilometragem'],
-                'cor': detalhes['Cor'],
-                'cambio': detalhes['Câmbio'],
-                'combustivel': detalhes['Combustível'],
-                'portas': detalhes['Portas'],
-                'potencia': detalhes['Potência do motor'],
-                'direcao': detalhes['Direção'],           
-                'tipo_veiculo': detalhes['Tipo de veículo'],
-                'url': url,
-                'data_coleta': time.strftime("%Y-%m-%d %H:%M:%S")
-            }
+                # --- NOVA VERIFICAÇÃO DE RESILIÊNCIA ---
+                # Se o anúncio foi removido, a OLX exibe "Ops!" ou redireciona
+                if "Ops!" in driver.page_source or "anuncio-removido" in driver.current_url:
+                    print(f"⏭️  PULANDO: Anúncio removido ou expirado.")
+                    continue # Pula para o próximo link sem dar erro
 
-            colunas = ', '.join(dados_veiculo.keys())
-            placeholders = ', '.join(['?' for _ in dados_veiculo])
-            sql = f"INSERT OR REPLACE INTO veiculos ({colunas}) VALUES ({placeholders})"
+                # --- EXTRAÇÃO DE DADOS ---
+                # Pegamos o título da aba se o H1 falhar
+                try:
+                    titulo = driver.title.split('|')[0].strip()
+                except:
+                    titulo = "Veículo sem Título"
 
-            cursor.execute(sql, list(dados_veiculo.values()))
-            conexao.commit()
-            print(f"✅ Salvo: {titulo[:20]} | Ano: {detalhes['Ano']} | Câmbio: {detalhes['Câmbio']}")
+                detalhes = extrair_detalhes_tecnicos(driver)
+                
+                # Se não capturou o básico, pula para não poluir o banco
+                if detalhes.get('Marca') == 'N/A':
+                    print(f"⚠️  PULANDO: Tabela técnica não encontrada.")
+                    continue
+
+                marca_extraida = detalhes.get('Marca', 'N/A')
+                modelo_extraido = detalhes.get('Modelo', 'N/A')
+                
+                # Sua função de limpeza de modelo (mantenha como está)
+                modelo_limpo, versao_limpa = limpar_modelo(modelo_extraido, marca_extraida, titulo, detalhes)
+                
+                # Captura de Preço Segura
+                try:
+                    p_element = driver.find_element(By.XPATH, "//span[contains(text(), 'R$')]")
+                    preco = float(re.search(r'R\$\s?([\d.]+)', p_element.text).group(1).replace('.', ''))
+                except:
+                    preco = 0.0
+
+                # Preparação dos dados para o SQL
+                dados_veiculo = {
+                    'titulo': titulo, 'preco': preco, 'marca': marca_extraida,
+                    'modelo': modelo_limpo, 'versao': versao_limpa, 'ano': detalhes['Ano'],
+                    'km': detalhes['Quilometragem'], 'cor': detalhes['Cor'],
+                    'cambio': detalhes['Câmbio'], 'combustivel': detalhes['Combustível'],
+                    'portas': detalhes['Portas'], 'potencia': detalhes['Potência do motor'],
+                    'direcao': detalhes['Direção'], 'tipo_veiculo': detalhes['Tipo de veículo'],
+                    'url': url, 'data_coleta': time.strftime("%Y-%m-%d %H:%M:%S")
+                }
+
+                # Execução do SQL
+                colunas = ', '.join(dados_veiculo.keys())
+                placeholders = ', '.join(['?' for _ in dados_veiculo])
+                sql = f"INSERT OR REPLACE INTO veiculos ({colunas}) VALUES ({placeholders})"
+
+                cursor.execute(sql, list(dados_veiculo.values()))
+                conexao.commit()
+                
+                print(f"✅ Salvo: {titulo[:20]} | Ano: {detalhes['Ano']} | Câmbio: {detalhes['Câmbio']}")
+
+            except Exception as e:
+                # Se qualquer coisa der errado (timeout, erro de seletor), 
+                # apenas avisamos e continuamos para o próximo.
+                print(f"🩹 CONTORNO: Erro ao processar link. Pulando para o próximo... ({e})")
+                continue 
+
+        # --- FIM DO LOOP ---
 
     except Exception as erro:
         print(f"❌ Erro crítico: {erro}")
