@@ -13,18 +13,34 @@ CAMINHO_BANCO = os.path.join(RAIZ_DO_PROJETO, 'data', 'motorinsight_v2.db')
 CAMINHO_LISTA_LINKS = os.path.join(PASTA_DO_SCRIPT, 'lista_anuncios.txt')
 
 def gerenciar_lista(url_alvo, acao="remover"):
-    """Remove links inválidos ou processados para manter a lista limpa"""
+    """
+    Remove links inválidos ou processados para manter a lista limpa.
+    Funciona como um filtro de segurança para o seu arquivo organizado.
+    """
+    # 1. Verificação de Segurança: 
+    # Se o arquivo de links não existir (foi deletado ou movido), a função para aqui para não dar erro.
     if not os.path.exists(CAMINHO_LISTA_LINKS): return
     
+    # 2. Leitura (Carregando para a memória):
+    # O 'with' garante que o arquivo seja aberto e fechado corretamente.
+    # 'readlines()' lê todas as linhas do arquivo e as coloca em uma lista de Python (na memória RAM).
     with open(CAMINHO_LISTA_LINKS, 'r') as f:
         linhas = f.readlines()
     
+    # 3. Escrita e Filtragem (O momento da "limpeza"):
+    # Abrimos o arquivo em modo 'w' (write). Isso ESVAZIA o arquivo atual imediatamente.
     with open(CAMINHO_LISTA_LINKS, 'w') as f:
         for linha in linhas:
+            # strip() remove espaços e quebras de linha (\n) para comparar apenas a URL.
+            # Se a linha atual for DIFERENTE da URL que queremos remover, nós a escrevemos de volta.
+            # Se for IGUAL (a url_alvo), o loop pula ela e ela "desaparece" do arquivo.
             if linha.strip() != url_alvo:
                 f.write(linha)
     
+    # 4. Feedback no Console:
+    # Apenas para você saber visualmente que a limpeza aconteceu durante a execução.
     if acao == "remover":
+        # Exibe apenas os primeiros 40 caracteres da URL para não poluir o terminal.
         print(f"🗑️ Link removido da lista (Expirado ou Inválido): {url_alvo[:40]}...")
 
 def limpar_obstaculos_da_tela(driver):
