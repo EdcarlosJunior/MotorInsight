@@ -6,7 +6,7 @@ from selenium.webdriver.common.by import By
 
 # --- CONFIGURAÇÃO DE CAMINHOS ---
 PASTA_DO_SCRIPT = os.path.dirname(os.path.abspath(__file__))
-CAMINHO_LISTA_LINKS = os.path.join(PASTA_DO_SCRIPT, 'lista_anuncios_identificados.txt')
+CAMINHO_LISTA_LINKS = os.path.join(PASTA_DO_SCRIPT, 'lista_anuncios.txt')
 
 def limpar_obstaculos_da_tela(driver):
     """Remove banners de cookies para liberar a visão do robô"""

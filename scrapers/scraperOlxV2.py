@@ -10,7 +10,7 @@ from selenium.webdriver.common.by import By
 PASTA_DO_SCRIPT = os.path.dirname(os.path.abspath(__file__))
 RAIZ_DO_PROJETO = os.path.dirname(PASTA_DO_SCRIPT)
 CAMINHO_BANCO = os.path.join(RAIZ_DO_PROJETO, 'data', 'motorinsight_v2.db')
-CAMINHO_LISTA_LINKS = os.path.join(PASTA_DO_SCRIPT, 'lista_anuncios_identificados.txt')
+CAMINHO_LISTA_LINKS = os.path.join(PASTA_DO_SCRIPT, 'lista_anuncios.txt')
 
 def limpar_obstaculos_da_tela(driver):
     """Remove banners e aceita termos de privacidade"""
@@ -117,7 +117,7 @@ def iniciar_extracao_v2():
     with open(CAMINHO_LISTA_LINKS, 'r') as f:
         links_totais = [l.strip() for l in f.readlines() if l.strip()]
     
-    amostra = random.sample(links_totais, min(len(links_totais), 5))
+    amostra = random.sample(links_totais, min(len(links_totais), 3))
 
     opcoes = uc.ChromeOptions()
     opcoes.add_experimental_option("prefs", {"profile.default_content_setting_values.notifications": 2})
