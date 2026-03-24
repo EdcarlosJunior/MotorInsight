@@ -139,7 +139,7 @@ def limpar_modelo(modelo_bruto, marca, titulo, detalhes):
     # 4. Retorno final: Modelo limpo e Versão sem redundâncias
     return modelo_identificado.upper(), texto_versao.title()
 
-def iniciar_extracao_v2():
+def iniciar_extracao():
     print("🚀 MotorInsight V2 - Extração de Precisão (Âncora de Rótulos)")
 
     if not os.path.exists(os.path.dirname(CAMINHO_BANCO)):
@@ -148,7 +148,7 @@ def iniciar_extracao_v2():
     with open(CAMINHO_LISTA_LINKS, 'r') as f:
         links_totais = [l.strip() for l in f.readlines() if l.strip()]
     
-    amostra = random.sample(links_totais, min(len(links_totais), 2)) # número de amostra de links para teste
+    amostra = random.sample(links_totais, min(len(links_totais), 5)) # número de amostra de links para teste
 
     opcoes = uc.ChromeOptions()
     opcoes.add_experimental_option("prefs", {"profile.default_content_setting_values.notifications": 2})
@@ -266,4 +266,4 @@ def iniciar_extracao_v2():
         conexao.close()
 
 if __name__ == "__main__":
-    iniciar_extracao_v2()
+    iniciar_extracao()

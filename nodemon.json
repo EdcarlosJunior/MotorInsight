@@ -1,0 +1,12 @@
+{
+  "watch": ["."],
+  "ext": "py,html,css",
+  "ignore": [
+    "data/*.db",
+    "data/*.db-journal",
+    "__pycache__/*",
+    ".git/*",
+    "*.txt"
+  ],
+  "exec": "python"
+}
